@@ -6,6 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](https://github.com/shifulegend/spike-sprint/releases/tag/v1.0.0)
 [![GitHub Stars](https://img.shields.io/github/stars/shifulegend/spike-sprint?style=social)](https://github.com/shifulegend/spike-sprint/stargazers)
+[![Sponsor](https://img.shields.io/github/sponsors/shifulegend?label=Sponsor&logo=github&color=ea4aaa)](https://github.com/sponsors/shifulegend)
 
 **A browser-based endless runner built with vanilla JavaScript and HTML5 Canvas — no dependencies, no install, no build step.**
 
@@ -67,10 +68,6 @@ Download the [Spike Sprint iOS Shortcut](https://raw.githubusercontent.com/shifu
 > **Note:** The Shortcut bundles a snapshot of the game at download time. Re-download after major updates to get the latest version.
 
 ---
-
-> If you like my work or if it helped you, buy me a coffee or A100😉
-> 
-> [![Sponsor Nitika](https://img.shields.io/badge/Sponsor-%E2%9D%A4-red)](https://github.com/sponsors/shifulegend)
 
 ## Gameplay
 
@@ -164,6 +161,13 @@ Contributions are welcome! Whether it's a bug report, a new game mechanic, or a 
 - 🐛 [Report a bug](https://github.com/shifulegend/spike-sprint/issues/new?template=bug_report.md)
 - 💡 [Suggest a feature](https://github.com/shifulegend/spike-sprint/issues/new?template=feature_request.md)
 - 📋 See [CHANGELOG.md](CHANGELOG.md) for what's changed
+
+## Support Spike Sprint
+
+Spike Sprint is free to play in the browser and MIT-licensed. Sponsorships fund new modes, gameplay fixes and keeping the game playable on phones and desktops.
+
+- **Individuals:** [Sponsor on GitHub](https://github.com/sponsors/shifulegend) (monthly or one-time)
+- **Teams & Companies:** Logo placement and maintenance sponsorship tiers are available on [GitHub Sponsors](https://github.com/sponsors/shifulegend).
 
 ---
 
