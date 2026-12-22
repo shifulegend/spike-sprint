@@ -17,14 +17,24 @@ open index.html    # macOS
 # or: python3 -m http.server 8000  then visit http://localhost:8000
 ```
 
-There is no `.env`, no package manager, and no server required — `index.html` is fully self-contained (HTML + CSS + JavaScript in one file).
+There is no `.env`, no package manager, and no server required to play — `index.html` is fully self-contained (HTML + CSS + JavaScript in one file). Contributors edit `src/` and rebuild `index.html` (see below).
 
 ## Available Commands
+<!-- Updated: 2026-12-22 IST -->
+Needs Node.js (checked with Node 22). No npm install — everything uses Node built-ins.
+
 | Command | Purpose |
 |---------|---------|
-| N/A     | No build/dev/lint/test commands exist — open `index.html` directly |
+| `node scripts/build.js` | Rebuild `index.html` by inlining `src/sim/*.js`, `src/storage/replays.js` and `src/bridge/contract.js` into `src/template.html` |
+| `node tests/run_v2_6_regressions.js` | v2.6 regression tests against the built `index.html` |
+| `node tests/run_m3_s1_pure_sim.js` | Pure simulation tests and parity snapshot |
+| `node tests/run_m4_s1_replay_engine.js` | Replay record/decode tests |
+| `node tests/run_m4_s2_replay_ui_storage.js` | Replay storage (IndexedDB fallback, GC) and replay UI tests |
 
-CI runs a Playwright smoke test on every push (see `.github/workflows/ci.yml`) to catch console errors and verify core gameplay logic, but there is nothing to run locally beyond opening the file.
+Notes (2026-12-22):
+- **Build in this public repo:** `src/bridge/contract.js` is not synced here, so `node scripts/build.js` stops with `ENOENT` until that file is present. The inlined copy lives in `index.html`.
+- **Older suites:** `tests/run_m1_*.js` and `tests/run_m2_*.js` are pinned to the v2.5.1 `index.html` fingerprint. They fail against the current build and are kept as milestone history.
+- **No CI:** GitHub Actions workflows were removed in commit 7291547, so run the tests locally before every PR.
 
 ## Environment Variables
 None. This project has no `.env` file or secrets — `.env.example` is inherited from the golden-template scaffold but unused here.

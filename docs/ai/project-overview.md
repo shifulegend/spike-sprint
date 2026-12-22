@@ -1,5 +1,5 @@
 # Project Overview
-<!-- Last updated: 2026-07-07 20:25 IST -->
+<!-- Last updated: 2026-12-22 IST -->
 <!-- DYNAMIC FILE — updated automatically by AI agents every session as applicable -->
 
 ## Purpose
@@ -8,7 +8,7 @@ A single-file, browser-based endless runner game ("Spike Sprint") for casual pla
 ## Stack & Key Dependencies
 - Vanilla JavaScript (ES6+), no frameworks or build tools
 - HTML5 Canvas 2D API for all rendering
-- No npm dependencies — single self-contained `index.html` file
+- No npm dependencies — single self-contained `index.html` file, built from `src/` by `scripts/build.js` (Node built-ins only)
 - No backend; runs entirely client-side in the browser
 
 ## Architecture Overview
@@ -30,7 +30,7 @@ A single-file, browser-based endless runner game ("Spike Sprint") for casual pla
 - **Barrel chaser**: spiked barrel visible at ~1/3 size on far-left edge; surges toward player only if stuck on a bush; game ends the instant its leading edge touches the player (not on full crossing)
 - **Stuck state**: player collides with a bush and cannot proceed until jumping away
 - **Speed multiplier**: global scalar applied to world scroll speed and score accrual rate
-- **Session high score**: highest score reached across all restarts within the current page load; not persisted after refresh (no localStorage/backend)
+- **Top 10 leaderboard**: per-mode Top 10 (Villain score; Hero lowest havoc per difficulty) saved in `localStorage` with an in-memory fallback; replays are kept in IndexedDB (memory fallback) and can be watched from the Scores modal
 
 ## Major Integration Boundaries
 None — fully self-contained client-side game with no external APIs, databases, or services.

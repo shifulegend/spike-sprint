@@ -20,6 +20,15 @@
 
 ---
 
+### [2026-12-22 IST] — Pending-work review and small fixes
+- **What Changed**: Opened separate PRs: clear a stale replay error in the Scores modal (#8); keep earlier-session replays loadable after one IndexedDB write fails (#9); restore CHANGELOG order (#10); refresh README (#11); and this docs update for SETUP/testing/overview plus a mistakes entry.
+- **Why**: Owner asked for pending work to be found and done as small PRs.
+- **Affected Areas**: `src/template.html`, `src/storage/replays.js`, `index.html`, `tests/`, `CHANGELOG.md`, `README.md`, `docs/`
+- **Related Commit**: PRs #8–#11 and this PR
+- **Risks / Follow-ups**: `scripts/build.js` can't run in this public repo without `src/bridge/contract.js`; `tests/run_m1_*`/`run_m2_*` are pinned to v2.5.1; per `docs/BRANCHES.md` these changes also need to land in the private source-of-truth repo or a sync may overwrite them.
+
+---
+
 ### [2026-07-08 02:50 IST] — Full repo audit: fixed CI and documentation drift
 - **What Changed**: Replaced stub `.github/workflows/ci.yml` with a working Playwright smoke test; filled in TODO/TIMESTAMP placeholders in `.github/copilot-instructions.md` and `docs/ai/engineering-rules.md`; backfilled `docs/ai/decision-log.md` with 4 real decisions already referenced by `architecture.md`; backfilled `docs/ai/mistakes.md` with the CI failure and doc-drift findings; rewrote `docs/ai/testing-strategy.md` to describe the actual Playwright approach instead of a generic TODO stub.
 - **Why**: User requested a full audit for discrepancies/misrepresentations across the repo (title, docs, everything) and asked for all CI errors to be fixed. Found and corrected 5 distinct sync/drift issues.

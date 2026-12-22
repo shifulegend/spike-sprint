@@ -15,6 +15,16 @@
 
 ---
 
+### [2026-12-22 IST] — Setup and testing docs still described the removed CI and "no build/test commands"
+- **Summary**: `docs/SETUP.md` and `docs/ai/testing-strategy.md` said there were no build or test commands and that a Playwright smoke test ran in `.github/workflows/ci.yml`. In fact `scripts/build.js` and ten Node suites in `tests/` exist, and the workflows were removed in commit 7291547. `project-overview.md` still said the high score was not persisted.
+- **Root Cause**: The v2.x build/test tooling and the workflow removal landed without a cross-doc sweep (same pattern as the 2026-07-08 drift entry below).
+- **Affected Files/Modules**: `docs/SETUP.md`, `docs/ai/testing-strategy.md`, `docs/ai/project-overview.md`
+- **Detection Method**: Repo review for pending work (2026-12-22), running every `tests/run_*.js` and `scripts/build.js`.
+- **Correction**: Rewrote the commands and test sections to match the repo, including the missing `src/bridge/contract.js` and the pinned v2.5.1 suites.
+- **Prevention Rule**: When adding or removing tooling (build script, test suite, CI workflow), update `docs/SETUP.md` and `docs/ai/testing-strategy.md` in the same change.
+
+---
+
 ### [2026-07-08 02:50 IST] — CI failing on every push since repo creation
 - **Summary**: All 20+ CI runs failed from the moment the repo was created from golden-template.
 - **Root Cause**: `.github/workflows/ci.yml` inherited from golden-template as a generic stub (every step is `echo "TODO..."`), written for a project with a real build/lint/test/typecheck pipeline. This is a static, dependency-free HTML/JS project with none of that tooling, so the stub steps were never replaced per the template's own "After Creating from Template" setup checklist.
