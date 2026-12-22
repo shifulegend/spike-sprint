@@ -35,6 +35,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), version
 ## [Unreleased]
 
 ### Fixed
+- Clear a stale "Replay unavailable" message from `#scoresStatus` whenever the Scores modal opens, so an error from an earlier WATCH no longer lingers.
 - Enforce WebSocket `maxPayload`, `maxRooms` (`SERVER_BUSY`), and terminal room eviction in `server/ws_private_server.js` (#8).
 - Fix `tests/run_m4_s3_bridge_contract.js` VM hostile-getter definition and update `tests/run_m3_s1_pure_sim.js` for post-M4-S2 deduplication & warning-first budget (#7).
 - Allow vertical scrolling (`overflow-y: auto`) and compact spacing on short/small viewports (`#startScreen`, `#gameOverScreen`) so `#openScoresStartBtn` and controls remain reachable (#6).

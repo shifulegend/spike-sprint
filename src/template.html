@@ -1187,6 +1187,9 @@ function openScoresModal(defaultBucket, originScreen, originBtn){
   if(defaultBucket && SCORE_BUCKETS.includes(defaultBucket)) activeScoreBucket = defaultBucket;
   _scoresOriginScreen = originScreen || (gameState === 'over' ? 'over' : 'start');
   _scoresOriginBtn = originBtn || null;
+  // 2026-12-22: clear any replay error left from an earlier visit, so a reopened modal starts clean.
+  const statusEl = document.getElementById('scoresStatus');
+  if(statusEl) statusEl.textContent = '';
   renderScoresModal();
   const modal = document.getElementById('scoresModal');
   modal.style.display = 'flex';
