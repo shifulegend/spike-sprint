@@ -41,6 +41,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), version
 - Show death cause flavor text (`#endFlavor`) on Villain mode Game Over and replay completion screens (#4).
 - Allow native `Space` button activation inside open modals (`#loreCard`, `#exitModal`, `#scoresModal`) and non-playing screens (#3).
 - Preserve originating screen (`#startScreen` vs `#gameOverScreen`) and opener button focus when exiting a replay back to Scores and closing `#scoresModal` (#5).
+- Keep replays saved in earlier sessions watchable after one IndexedDB write fails (for example, storage quota full); `openDb` now reuses the open database instead of switching every read to memory.
 
 ---
 
