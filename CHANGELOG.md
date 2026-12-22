@@ -1,5 +1,23 @@
 # Changelog
 
+All notable changes to Spike Sprint are documented here.
+
+Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [Semantic Versioning](https://semver.org/).
+
+---
+
+## [Unreleased]
+
+### Fixed
+- Enforce WebSocket `maxPayload`, `maxRooms` (`SERVER_BUSY`), and terminal room eviction in `server/ws_private_server.js` (#8).
+- Fix `tests/run_m4_s3_bridge_contract.js` VM hostile-getter definition and update `tests/run_m3_s1_pure_sim.js` for post-M4-S2 deduplication & warning-first budget (#7).
+- Allow vertical scrolling (`overflow-y: auto`) and compact spacing on short/small viewports (`#startScreen`, `#gameOverScreen`) so `#openScoresStartBtn` and controls remain reachable (#6).
+- Show death cause flavor text (`#endFlavor`) on Villain mode Game Over and replay completion screens (#4).
+- Allow native `Space` button activation inside open modals (`#loreCard`, `#exitModal`, `#scoresModal`) and non-playing screens (#3).
+- Preserve originating screen (`#startScreen` vs `#gameOverScreen`) and opener button focus when exiting a replay back to Scores and closing `#scoresModal` (#5).
+
+---
+
 ## [2.5.0] - 2026-11-25
 ### Added
 - **6-Character Arcade Player Name:** Auto-assigns a random name from 48 Spike Sprint themed defaults on first launch and persists it via `localStorage` (with safe in-memory fallback).
@@ -25,22 +43,6 @@
 - **Havoc Scoring & Story UX:** Added **HAVOC / MIN HAVOC** (lowest wins, isolated from Villain's `HIGH SCORE`), **`VILLAGE SAVED!`** victory screen with dynamic stop-cause flavor, 2-line `#startScreen` story hook, and opt-in `?` lore card.
 - **Embedded Single-File DQN RL Bot:** Packed the trained `[21, 64, 64, 5]` ReLU MLP (`Sprint_web_DQN.rlbot.json`, 5,893 weights) as a ~31.4 KB Base64 `Float32Array` with zero external libraries and step-level key-release parity (11/11 pit clearance).
 - **Reversible Responsive Zoom Floor:** Added `RESPONSIVE_ZOOM_ENABLED = true` (`MIN_LOGICAL_W = 490`) so narrow mobile WebViews match desktop/iOS Safari framing while keeping exact `ZOOM = 2` on `>= 980px` viewports.
-
-All notable changes to Spike Sprint are documented here.
-
-Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [Semantic Versioning](https://semver.org/).
-
----
-
-## [Unreleased]
-
-### Fixed
-- Enforce WebSocket `maxPayload`, `maxRooms` (`SERVER_BUSY`), and terminal room eviction in `server/ws_private_server.js` (#8).
-- Fix `tests/run_m4_s3_bridge_contract.js` VM hostile-getter definition and update `tests/run_m3_s1_pure_sim.js` for post-M4-S2 deduplication & warning-first budget (#7).
-- Allow vertical scrolling (`overflow-y: auto`) and compact spacing on short/small viewports (`#startScreen`, `#gameOverScreen`) so `#openScoresStartBtn` and controls remain reachable (#6).
-- Show death cause flavor text (`#endFlavor`) on Villain mode Game Over and replay completion screens (#4).
-- Allow native `Space` button activation inside open modals (`#loreCard`, `#exitModal`, `#scoresModal`) and non-playing screens (#3).
-- Preserve originating screen (`#startScreen` vs `#gameOverScreen`) and opener button focus when exiting a replay back to Scores and closing `#scoresModal` (#5).
 
 ---
 
