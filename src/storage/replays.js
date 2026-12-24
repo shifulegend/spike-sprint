@@ -39,11 +39,13 @@
     }
 
     function openDb(){
+      // 2026-12-22: reuse an already-opened DB even after a write failure set usingMemoryFallback,
+      // so replays saved in earlier sessions stay loadable (and GC can still free space).
+      if(dbPromise) return dbPromise;
       if(usingMemoryFallback || !idbFactory){
         usingMemoryFallback = true;
         return Promise.resolve(null);
       }
-      if(dbPromise) return dbPromise;
       dbPromise = new Promise(resolve => {
         try {
           const req = idbFactory.open(DB_NAME, DB_VERSION);

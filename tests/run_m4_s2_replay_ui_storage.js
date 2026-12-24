@@ -285,6 +285,24 @@ async function main() {
     return 'Blocked & QuotaExceeded both fell back cleanly without losing current run';
   });
 
+  // ST-03b: after a failed write, replays persisted in earlier sessions must still load from IndexedDB
+  await runTest('M4-S2-ST03B', 'QuotaExceeded on a new save keeps earlier-session replays loadable (ST-03b)', async () => {
+    const idb = createMockIndexedDB('quota');
+    const oldEnv = makeSampleEnvelope(3003);
+    idb.putRaw('old_run', { runId: 'old_run', envelope: oldEnv });
+    const store = ReplayStore.createReplayStore({ indexedDB: idb, navigator: null });
+    await store.hydrateKeys();
+    assert.strictEqual(store.hasReplaySync('old_run'), true, 'old_run should be known after hydrate');
+    const res = await store.saveReplay('new_run', makeSampleEnvelope(3004));
+    assert.strictEqual(res.fallback, true, 'new save should fall back to memory');
+    assert.strictEqual(store.getStatus().usingMemoryFallback, true);
+    const oldLoaded = await store.loadReplay('old_run', Replay, Sim);
+    assert.strictEqual(oldLoaded.ok, true, 'earlier-session replay must still load after a failed write');
+    const newLoaded = await store.loadReplay('new_run', Replay, Sim);
+    assert.strictEqual(newLoaded.ok, true, 'current run must still load from memory');
+    return 'old_run loads from IndexedDB, new_run from memory';
+  });
+
   // ST-04 & ST-05: Corrupted record & simVersion/botHash mismatch refused cleanly
   await runTest('M4-S2-ST04-05', 'Corrupted record & simVersion/botHash mismatch refused cleanly (ST-04/05)', async () => {
     const idb = createMockIndexedDB('normal');
