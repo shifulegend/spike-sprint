@@ -20,6 +20,13 @@
 
 ---
 
+### [2026-12-24] — Synced the game to the current source
+- **What Changed**: Game code, `index.html`, build script, `src/bridge/contract.js` and tests brought in line with the private source; PRs #8-#12 merged.
+- **Why**: Owner: the repositories should differ only by the online two-player mode.
+- **Affected Areas**: `src/`, `scripts/`, `tests/`, docs
+- **Risks / Follow-ups**: Replays saved by earlier versions no longer play (`SIM_VERSION` 2.8.0-sim1).
+
+
 ### [2026-12-22 IST] — Pending-work review and small fixes
 - **What Changed**: Opened separate PRs: clear a stale replay error in the Scores modal (#8); keep earlier-session replays loadable after one IndexedDB write fails (#9); restore CHANGELOG order (#10); refresh README (#11); and this docs update for SETUP/testing/overview plus a mistakes entry.
 - **Why**: Owner asked for pending work to be found and done as small PRs.

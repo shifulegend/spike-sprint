@@ -432,6 +432,12 @@
 // Hardware ringer (iOS): if silent/vibrate, Web Audio is muted. No code fix.
 //
 const AC = window.AudioContext || window.webkitAudioContext;
+// 2026-12-22 latency: ask for the smallest output buffer the browser allows;
+// some browsers reject the options object, so fall back to a plain context.
+function createAudioContext(){
+  try { return new AC({ latencyHint: 'interactive' }); }
+  catch(e){ return new AC(); }
+}
 let audioCtx = null;
 let soundEnabled = true;
 let _audioUnlocked = false; // iOS dummy-unlock done flag — run at most once
@@ -444,7 +450,7 @@ function getAudioCtx(){
   if(!AC) return null;
   try {
     if(audioCtx && audioCtx.state === 'closed') audioCtx = null;
-    if(!audioCtx) audioCtx = new AC();
+    if(!audioCtx) audioCtx = createAudioContext();
     if(audioCtx.state !== 'running') safePromise(audioCtx.resume());
     return audioCtx;
   } catch(e){
@@ -459,7 +465,7 @@ function primeAudio(){
   if(!AC) return;
   if(!_audioUnlocked){
     try {
-      const dummy = new AC();
+      const dummy = createAudioContext();
       const p = dummy.resume();
       const closeDummy = () => { try { safePromise(dummy.close()); } catch(e){} };
       if(p && typeof p.then === 'function') p.then(closeDummy, closeDummy);
@@ -467,12 +473,12 @@ function primeAudio(){
     } catch(e){}
     try {
       if(audioCtx && audioCtx.state === 'closed') audioCtx = null;
-      if(!audioCtx) audioCtx = new AC();
+      if(!audioCtx) audioCtx = createAudioContext();
       _audioUnlocked = true;
     } catch(e){}
   }
   try {
-    if(audioCtx && audioCtx.state === 'closed') audioCtx = new AC();
+    if(audioCtx && audioCtx.state === 'closed') audioCtx = createAudioContext();
     if(audioCtx && audioCtx.state !== 'running') safePromise(audioCtx.resume());
   } catch(e){}
 }
@@ -512,17 +518,29 @@ function playTone(opts){
   } catch(e){}
 }
 
+// 2026-12-22 latency: one shared 0.25s noise buffer per context, built once.
+// Allocating and filling a fresh buffer on every landing put GC work on the
+// exact frame the landing feedback should be heard.
+let _noiseBuffer = null;
+let _noiseBufferCtx = null;
+function getNoiseBuffer(ac){
+  if(_noiseBuffer && _noiseBufferCtx === ac) return _noiseBuffer;
+  const bufferSize = Math.ceil(ac.sampleRate * 0.25);
+  const buffer = ac.createBuffer(1, bufferSize, ac.sampleRate);
+  const data = buffer.getChannelData(0);
+  for(let i=0;i<bufferSize;i++) data[i] = (Math.random()*2-1);
+  _noiseBuffer = buffer;
+  _noiseBufferCtx = ac;
+  return buffer;
+}
+
 function playNoise(duration, volume){
   if(!soundEnabled) return;
   try {
     const ac = getAudioCtx();
     if(!ac) return;
-    const bufferSize = Math.ceil(ac.sampleRate * duration);
-    const buffer = ac.createBuffer(1, bufferSize, ac.sampleRate);
-    const data = buffer.getChannelData(0);
-    for(let i=0;i<bufferSize;i++) data[i] = (Math.random()*2-1);
     const src = ac.createBufferSource();
-    src.buffer = buffer;
+    src.buffer = getNoiseBuffer(ac);
     const gain = ac.createGain();
     const filter = ac.createBiquadFilter();
     filter.type = 'bandpass';
@@ -533,7 +551,11 @@ function playNoise(duration, volume){
     src.connect(filter);
     filter.connect(gain);
     gain.connect(ac.destination);
-    src.start(now);
+    // Play a slice of the shared buffer; random offset so landings do not
+    // all sound identical. Duration is clamped to what the buffer holds.
+    const slice = Math.min(duration, 0.25);
+    const offset = Math.random() * Math.max(0, 0.25 - slice);
+    src.start(now, offset, slice);
     src.stop(now + duration + 0.02);
   } catch(e){}
 }
@@ -680,7 +702,17 @@ function updateSessionBest(val){
 // ────────────────────────────────────────────────────────────────────────────
 
 const canvas = document.getElementById('gameCanvas');
-const ctx = canvas.getContext('2d');
+// 2026-12-22 latency: the scene is fully opaque, so alpha:false lets the
+// browser skip blending the canvas with the page. desynchronized:true asks
+// for the lowest-latency presentation path where supported; it is only a
+// hint, so fall back gracefully on browsers that reject the options.
+const ctx = (() => {
+  try { return canvas.getContext('2d', { alpha: false, desynchronized: true }) || canvas.getContext('2d', { alpha: false }) || canvas.getContext('2d'); }
+  catch(e){
+    try { return canvas.getContext('2d', { alpha: false }) || canvas.getContext('2d'); }
+    catch(e2){ return canvas.getContext('2d'); }
+  }
+})();
 const GROUND_Y_RATIO = 0.78;
 const WORLD_W = 490;
 const WORLD_H = 720;
@@ -697,11 +729,22 @@ let renderOffsetY = 0;
 let extraSkyLogical = 0;
 let ZOOM = 1;
 let _sceneReady = false;
+// 2026-12-22 latency: adaptive render quality. Index into the scale list,
+// applied to the DPR cap in resize(). Only the backing store shrinks; the
+// logical world and simulation are untouched.
+const RENDER_QUALITY_SCALES = [1, 0.85, 0.7, 0.55];
+let renderQualityIndex = 0;
+let _frameDeltaEmaMs = null;
+let _slowFrameStreak = 0;
+let _fastFrameStreak = 0;
+// Menu screens redraw at most every 100ms; a resize forces the next draw.
+let _lastMenuDrawTs = null;
+let _forceMenuDraw = true;
 
 function resize(){
   const cssW = Math.max(1, Number(window.innerWidth) || WORLD_W);
   const cssH = Math.max(1, Number(window.innerHeight) || WORLD_H);
-  renderDpr = Math.min(2, Math.max(1, Number(window.devicePixelRatio) || 1));
+  renderDpr = Math.min(2, Math.max(1, Number(window.devicePixelRatio) || 1)) * RENDER_QUALITY_SCALES[renderQualityIndex];
   canvas.style.width = cssW + 'px';
   canvas.style.height = cssH + 'px';
   canvas.width = Math.round(cssW * renderDpr);
@@ -711,9 +754,19 @@ function resize(){
   renderOffsetY = cssH - WORLD_H * renderScale;
   extraSkyLogical = Math.max(0, renderOffsetY / renderScale);
   ZOOM = renderScale;
+  _forceMenuDraw = true;
 }
 resize();
-window.addEventListener('resize', resize);
+// 2026-12-22 latency: coalesce resize bursts (mobile browser chrome showing
+// and hiding fires many) into one backing-store reallocation per frame,
+// instead of reallocating the canvas on every event mid-run.
+let _resizeQueued = false;
+function scheduleResize(){
+  if(_resizeQueued) return;
+  _resizeQueued = true;
+  requestAnimationFrame(() => { _resizeQueued = false; resize(); });
+}
+window.addEventListener('resize', scheduleResize);
 
 let gameState = 'start';
 const FIXED_DT = 1 / 60;
@@ -758,11 +811,20 @@ const spawnBushBtn = document.getElementById('spawnBushBtn');
 const spawnHeroBtn = document.getElementById('spawnHeroBtn');
 const heroSpawnBtns = [spawnPitBtn, spawnBushBtn, spawnHeroBtn];
 
+// 2026-12-22 latency: last values actually written to the DOM, so the
+// per-tick cooldown events do not force style work when nothing visibly
+// changed (rounded percent and cooling state are all the player can see).
+let _cdUiPct = null;
+let _cdUiCooling = null;
 function updateHeroCooldownUI(justReady){
   const pct = heroCooldownTotal > 0
     ? Math.max(0, Math.min(100, (1 - heroCooldownRemaining / heroCooldownTotal) * 100))
     : 100;
   const cooling = heroCooldownRemaining > 0;
+  const roundedPct = Math.round(pct);
+  if(!justReady && roundedPct === _cdUiPct && cooling === _cdUiCooling) return;
+  _cdUiPct = roundedPct;
+  _cdUiCooling = cooling;
   for(const btn of heroSpawnBtns){
     btn.style.setProperty('--cd-pct', pct.toFixed(1) + '%');
     btn.setAttribute('aria-disabled', cooling ? 'true' : 'false');
@@ -782,6 +844,19 @@ function updateHeroCooldownUI(justReady){
 
 let activeRecorder = null;
 let activeSim = null;
+// 2026-12-22 latency: previous-tick values for render interpolation (see
+// loop()). Render-only; never read by the simulation. null until the first
+// step of a run, which disables interpolation for that frame.
+let _prevPlayerY = null;
+let _prevLegPhase = null;
+let _prevBarrelCatchUp = null;
+function capturePrevRenderState(){
+  if(!activeSim) return;
+  const st = activeSim.state;
+  _prevPlayerY = st.player.y;
+  _prevLegPhase = st.player.legPhase;
+  _prevBarrelCatchUp = st.barrelCatchUp;
+}
 let isReplaying = false;
 let activeReplayEvents = null;
 let activeReplayEvIdx = 0;
@@ -863,6 +938,9 @@ function resetGame(seedOpt){
     seed: currentRunSeed
   }, SpikeSprintSim);
   activeSim = activeRecorder.sim;
+  _prevPlayerY = null;
+  _prevLegPhase = null;
+  _prevBarrelCatchUp = null;
   lastFrameTime = null;
   accumulatorMs = 0;
   activePointerId = null;
@@ -872,11 +950,14 @@ function resetGame(seedOpt){
 
 function stepActiveSim(){
   if(!activeSim || gameState !== 'playing') return;
+  capturePrevRenderState();
   if(isReplaying){
     while(activeReplayEvents && activeReplayEvIdx < activeReplayEvents.length && activeReplayEvents[activeReplayEvIdx].tick === activeSim.state.simTicks){
       const code = activeReplayEvents[activeReplayEvIdx].code;
       const E = SpikeSprintReplay.EVT;
-      if(code === E.JUMP_DOWN){ if(activeSim.startJump()) sfxJump(); }
+      // 2026-12-22: a buffered press returns true but has not jumped yet;
+      // its sound comes from the 'jump' sim event when it fires on landing.
+      if(code === E.JUMP_DOWN){ if(activeSim.startJump() && activeSim.state.player.jumping && activeSim.state.player.vy < 0) sfxJump(); }
       else if(code === E.JUMP_UP){ activeSim.endJump(); }
       else if(code === E.SPAWN_PIT){ if(activeSim.triggerHeroSpawn('pit')) sfxSpawnTrap(); }
       else if(code === E.SPAWN_BUSH){ if(activeSim.triggerHeroSpawn('bush')) sfxSpawnTrap(); }
@@ -1461,13 +1542,64 @@ function formatDuration(sec){
   return mins + ':' + secs;
 }
 
+// 2026-12-22 latency: cache HUD elements once and write textContent only
+// when the displayed string changed. This ran 4 lookups + 4 DOM writes on
+// every animation frame, most of them writing identical text.
+let _hudEls = null;
+const _hudText = { hud: null, speedTag: null, timeTag: null, highScoreTag: null };
+function setHudText(key, text){
+  if(_hudText[key] === text) return;
+  _hudText[key] = text;
+  if(_hudEls[key]) _hudEls[key].textContent = text;
+}
 function drawHUD(){
+  if(!_hudEls){
+    _hudEls = {
+      hud: document.getElementById('hud'),
+      speedTag: document.getElementById('speedTag'),
+      timeTag: document.getElementById('timeTag'),
+      highScoreTag: document.getElementById('highScoreTag')
+    };
+  }
   const bestVal = getActiveBestValue();
   const bestStr = Number.isFinite(bestVal) ? String(Math.floor(bestVal)).padStart(5,'0') : '-----';
-  document.getElementById('hud').textContent = activeMode.scoreLabel + String(Math.floor(score)).padStart(5,'0');
-  document.getElementById('speedTag').textContent = 'SPEED x' + speedMult.toFixed(2);
-  document.getElementById('timeTag').textContent = 'TIME ' + formatDuration(elapsed);
-  document.getElementById('highScoreTag').textContent = activeMode.bestLabel + ': ' + bestStr;
+  setHudText('hud', activeMode.scoreLabel + String(Math.floor(score)).padStart(5,'0'));
+  setHudText('speedTag', 'SPEED x' + speedMult.toFixed(2));
+  setHudText('timeTag', 'TIME ' + formatDuration(elapsed));
+  setHudText('highScoreTag', activeMode.bestLabel + ': ' + bestStr);
+}
+
+// 2026-12-22 latency: adaptive quality from frame-delta EMA. Steady 60Hz
+// (16.7ms) never trips the >20ms down-step; only dropped frames do. The
+// up-step needs <12.5ms (90/120Hz headroom) sustained for 300 frames, so
+// quality cannot oscillate. Counters reset on every change.
+function trackFrameQuality(rawDelta){
+  if(!(rawDelta > 0)) return;
+  const delta = Math.min(rawDelta, 100);
+  _frameDeltaEmaMs = (_frameDeltaEmaMs === null) ? delta : (_frameDeltaEmaMs * 0.95 + delta * 0.05);
+  if(_frameDeltaEmaMs > 20){
+    _slowFrameStreak++;
+    _fastFrameStreak = 0;
+  } else if(_frameDeltaEmaMs < 12.5){
+    _fastFrameStreak++;
+    _slowFrameStreak = 0;
+  } else {
+    _slowFrameStreak = 0;
+    _fastFrameStreak = 0;
+  }
+  if(_slowFrameStreak >= 60 && renderQualityIndex < RENDER_QUALITY_SCALES.length - 1){
+    renderQualityIndex++;
+    _slowFrameStreak = 0;
+    _fastFrameStreak = 0;
+    _frameDeltaEmaMs = null;
+    resize();
+  } else if(_fastFrameStreak >= 300 && renderQualityIndex > 0){
+    renderQualityIndex--;
+    _slowFrameStreak = 0;
+    _fastFrameStreak = 0;
+    _frameDeltaEmaMs = null;
+    resize();
+  }
 }
 
 function loop(now){
@@ -1478,6 +1610,7 @@ function loop(now){
     } else {
       const rawDelta = Math.max(0, ts - lastFrameTime);
       lastFrameTime = ts;
+      trackFrameQuality(rawDelta);
       accumulatorMs += Math.min(rawDelta, MAX_FRAME_DELTA_MS);
       let steps = 0;
       while(accumulatorMs >= FIXED_STEP_MS && steps < MAX_STEPS_PER_FRAME && gameState === 'playing'){
@@ -1489,8 +1622,51 @@ function loop(now){
   } else {
     lastFrameTime = null;
     accumulatorMs = 0;
+    // 2026-12-22 latency: menu/game-over scenes are static; redrawing them
+    // at full refresh rate only heats the phone, and a hot phone throttles
+    // during the next run. Redraw at most every 100ms, or after a resize.
+    if(!_forceMenuDraw && _lastMenuDrawTs !== null && (ts - _lastMenuDrawTs) < 100){
+      requestAnimationFrame(loop);
+      return;
+    }
+    _forceMenuDraw = false;
+    _lastMenuDrawTs = ts;
   }
-  ctx.clearRect(0,0,canvas.width,canvas.height);
+  // 2026-12-22 latency: render interpolation. The sim steps at 60Hz; on
+  // 90/120/144Hz screens drawing only the latest tick repeats frames then
+  // jumps. Draw between the previous and current tick using the leftover
+  // accumulator fraction. Globals (and sim-owned enemy/pit/pipe objects)
+  // are shifted only for this draw and restored exactly afterwards, so
+  // the deterministic sim, replays and traces are unaffected.
+  let interpRestore = null;
+  if(gameState === 'playing' && _prevPlayerY !== null){
+    const alpha = accumulatorMs / FIXED_STEP_MS;
+    if(alpha > 0 && alpha < 1){
+      const back = worldSpeed * (1 - alpha);
+      const saved = {
+        playerY: player.y,
+        legPhase: player.legPhase,
+        groundScroll,
+        barrelRoll,
+        barrelCatchUp,
+        xs: []
+      };
+      player.y = _prevPlayerY + (player.y - _prevPlayerY) * alpha;
+      player.legPhase = _prevLegPhase + (player.legPhase - _prevLegPhase) * alpha;
+      barrelCatchUp = _prevBarrelCatchUp + (barrelCatchUp - _prevBarrelCatchUp) * alpha;
+      groundScroll += back;
+      barrelRoll += back * 1.3;
+      for(const list of [enemies, pits, pipes]){
+        for(const item of list){
+          saved.xs.push(item, item.x);
+          item.x += back;
+        }
+      }
+      interpRestore = saved;
+    }
+  }
+  // One opaque fill covers the whole canvas including side bars; the old
+  // clearRect + fill painted every pixel twice (canvas is alpha:false now).
   ctx.fillStyle = '#0b0f2e';
   ctx.fillRect(0,0,canvas.width,canvas.height);
   ctx.save();
@@ -1507,6 +1683,15 @@ function loop(now){
   drawBarrel();
   drawPlayer();
   ctx.restore();
+  if(interpRestore){
+    player.y = interpRestore.playerY;
+    player.legPhase = interpRestore.legPhase;
+    groundScroll = interpRestore.groundScroll;
+    barrelRoll = interpRestore.barrelRoll;
+    barrelCatchUp = interpRestore.barrelCatchUp;
+    const xs = interpRestore.xs;
+    for(let i = 0; i < xs.length; i += 2) xs[i].x = xs[i + 1];
+  }
   if(gameState==='playing') drawHUD();
   requestAnimationFrame(loop);
 }
@@ -1514,7 +1699,10 @@ function loop(now){
 function startJump(){
   if(isReplaying || gameState!=='playing' || !activeRecorder) return;
   primeAudio();
-  if(activeRecorder.startJump()){
+  // 2026-12-22: startJump() also returns true when the press is buffered
+  // (before landing). Only play the sound if the jump started now; a
+  // buffered jump sounds via the 'jump' sim event when it fires.
+  if(activeRecorder.startJump() && activeSim && activeSim.state.player.jumping && activeSim.state.player.vy < 0){
     sfxJump();
   }
   syncFromSim();
@@ -1740,13 +1928,20 @@ window.addEventListener('pointercancel', handlePointerRelease);
 window.addEventListener('blur', () => { clearHeldInput(); });
 
 // Hero spawn button bindings (stop propagation so taps never trigger canvas jump)
-spawnPitBtn.addEventListener('click', e=>{ e.stopPropagation(); triggerHeroSpawn('pit'); });
-spawnBushBtn.addEventListener('click', e=>{ e.stopPropagation(); triggerHeroSpawn('bush'); });
-spawnHeroBtn.addEventListener('click', e=>{ e.stopPropagation(); triggerHeroSpawn('enemy'); });
+// 2026-12-22 latency: spawn on pointerdown (finger press), not click
+// (finger release). The click that follows is swallowed so one tap can
+// never spawn twice. Keyboard 1/2/3 were already immediate.
+function bindHeroSpawnBtn(btn, kind){
+  btn.addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); triggerHeroSpawn(kind); });
+  btn.addEventListener('click', e=>{ e.preventDefault(); e.stopPropagation(); });
+}
+bindHeroSpawnBtn(spawnPitBtn, 'pit');
+bindHeroSpawnBtn(spawnBushBtn, 'bush');
+bindHeroSpawnBtn(spawnHeroBtn, 'enemy');
 [heroControlsEl, ...heroSpawnBtns].forEach(el=>{
-  el.addEventListener('pointerdown', e=>e.stopPropagation());
   el.addEventListener('pointerup',   e=>e.stopPropagation());
 });
+heroControlsEl.addEventListener('pointerdown', e=>e.stopPropagation());
 
 function setHeroDifficulty(diffKey){
   if(!HERO_DIFFICULTIES[diffKey]) return;

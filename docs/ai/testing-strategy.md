@@ -10,18 +10,21 @@
 ## Test Types
 | Type | Tool | Location | When to run |
 |------|------|----------|-------------|
-| Current regression and module suites | Node.js | `tests/run_v2_6_regressions.js`, `tests/run_m3_s1_pure_sim.js`, `tests/run_m4_s1_replay_engine.js`, `tests/run_m4_s2_replay_ui_storage.js` | Before every commit and PR |
+| Current regression and module suites | Node.js | `tests/run_v2_6_regressions.js`, `tests/run_m3_s1_pure_sim.js`, `tests/run_m4_s1_replay_engine.js`, `tests/run_m4_s2_replay_ui_storage.js`, `tests/run_m4_s3_bridge_contract.js`, `tests/run_jump_rule.js`, `tests/run_latency_fix.js` | Before every commit and PR |
 | Milestone history suites | Node.js | `tests/run_m1_*.js`, `tests/run_m2_*.js` | Pinned to the v2.5.1 build fingerprint; they fail on the current build and are kept for reference |
 | Snapshots | JSON | `tests/snapshots/` | Read by the parity tests |
 | Manual gameplay | Local browser | open `index.html` | Before every visual or game-feel change |
 
 ## Commands
 ```bash
-node scripts/build.js                      # rebuild index.html from src/ (needs src/bridge/contract.js)
+node scripts/build.js                      # rebuild index.html from src/ (reproduces index.html byte for byte)
 node tests/run_v2_6_regressions.js
 node tests/run_m3_s1_pure_sim.js
 node tests/run_m4_s1_replay_engine.js
 node tests/run_m4_s2_replay_ui_storage.js
+node tests/run_m4_s3_bridge_contract.js
+node tests/run_jump_rule.js
+node tests/run_latency_fix.js
 ```
 
 ## CI

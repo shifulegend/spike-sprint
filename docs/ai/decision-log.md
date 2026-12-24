@@ -22,6 +22,15 @@
 
 ---
 
+### [2026-12-24] — Hold-to-rise jump
+- **Context**: Holding past about 0.18 s gave the lowest jump.
+- **Decision**: Holding floats the rise for up to 160 ms; no release kick. Hero mode keeps the old rule for its trained runner.
+- **Rationale**: A longer press is never lower.
+- **Alternatives Rejected**: Retraining the runner.
+- **Consequences**: Older replays are rejected.
+- **Reversible**: Yes (`holdFloatMs`, `releaseKickJump`).
+
+
 ### [2026-07-08 20:32 IST] — Rename project from Pixel Runner to Spike Sprint
 - **Context**: User requested a more distinctive name and tagline for the game; "Spike Sprint" was selected from suggested name lists.
 - **Decision**: Renamed the game everywhere — GitHub repo (`pixel-runner-game` → `spike-sprint`), page `<title>`, README, CITATION.cff, docs/ai/*, and all cross-tool AI instruction files (CLAUDE.md, GEMINI.md, copilot-instructions.md). Added tagline "A poorly coded pixel runner" and redesigned the start screen with dedicated branded title/tagline styling, removing verbose gameplay instructions (kept only the jump control hint).

@@ -37,7 +37,7 @@
 
 - ⚡ **Zero setup** — open `index.html` and play. No npm, no server, no build step
 - 🎭 **Two modes** — play as the Villain runner, or as the Hero laying traps for an AI runner (four difficulty levels)
-- 🎯 **Variable-height jump** — tap for a hop, hold for a full jump (up to ~320ms)
+- 🎯 **Variable-height jump** — tap for a hop, hold to rise higher (up to ~160ms)
 - 👾 **Enemies** — squash them for +100 score or dodge sideways
 - 🕳️ **Pits** — gaps in the ground you must jump over
 - 🌿 **Bushes** — get stuck and the barrel comes for you
@@ -80,7 +80,7 @@ Download the [Spike Sprint iOS Shortcut](https://raw.githubusercontent.com/shifu
 | Control | Action |
 |---|---|
 | `Space` / Tap / Click | Jump (Villain mode) |
-| Hold longer | Higher jump (max ~320ms) |
+| Hold longer | Higher jump (rises while held, up to ~160ms; in Hero mode the runner keeps the older rule) |
 | `1` / `2` / `3` | Drop a Pit / Bush / Purple Hero (Hero mode) |
 | `Esc` or **EXIT** | Pause the run; exiting does not score it |
 

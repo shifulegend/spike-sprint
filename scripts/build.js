@@ -33,6 +33,11 @@ for (const [placeholder, filePath] of INLINES) {
 
 fs.writeFileSync(OUT_PATH, built, 'utf8');
 
+// Keep the online client's prediction sim identical to the shared core, where that client exists
+// (it is not part of the public mirror).
+const onlineClient = path.join(ROOT, 'server', 'mp-test-client');
+if (fs.existsSync(onlineClient)) fs.copyFileSync(path.join(ROOT, 'src', 'sim', 'core.js'), path.join(onlineClient, 'sim.js'));
+
 const buf = Buffer.from(built, 'utf8');
 const sha = crypto.createHash('sha256').update(buf).digest('hex');
 const lines = built.split('\n').length - (built.endsWith('\n') ? 1 : 0);

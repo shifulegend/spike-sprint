@@ -9,19 +9,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), version
 ## [Unreleased]
 
 ### Changed
-- Jump (2026-12-23): holding now raises the jump while you hold (52-133 px) with no release kick; Hero mode's runner keeps the old rule. `SIM_VERSION` 2.8.0-sim1, older replays are rejected.
+- Jump (2026-12-23): holding now raises the jump while you hold (52-133 px) with no release kick; Hero mode's runner keeps the old rule. `SIM_VERSION` 2.8.0-sim1, so replays saved by earlier versions no longer play.
 
 ### Fixed
-- Online two-phone test (2026-12-24): survives dead links, reconnects, Wi-Fi stalls and a creator switching apps; 60 s Ready limit with countdown; pit falls are drawn; landscape and narrow-screen layout.
-- Online two-phone test (2026-12-23): jumps no longer get cancelled, replayed or pop in; the other phone plays the scene back smoothly; Hero traps enter from the right edge; round sounds; no iOS long-press menu. See `docs/rca/`.
 
 ### Added
-- Latency fix (2026-12-22): jump buffer (about 117 ms) and coyote time (about 83 ms) in the sim (`SIM_VERSION` 2.7.0-sim1, old replays invalidated by version check); render interpolation for 90/120 Hz screens; Hero buttons fire on press, not release; HUD/cooldown DOM writes only on change; opaque low-latency canvas, adaptive pixel ratio, menu redraw cap, reused audio noise buffer. Multiplayer: client-side prediction with server reconciliation (snapshots carry input acknowledgements and prediction state, never the seed), snapshots every tick (was every 3), ping readout, and one Cloudflare Durable Object per room near its creator (client picks the room code; old lobby route kept for older clients). Covered by `tests/run_latency_fix.js`.
-- Online two-phone test (private build): the match is drawn with the full game's art through a shared renderer (`src/render/scene.js`, copied from `index.html` and checked by `tests/run_m5_s6_shared_renderer.js`), and the page uses the game's look and Hero buttons.
+- Latency fix (2026-12-22): jump buffer (about 117 ms) and coyote time (about 83 ms) in the sim (`SIM_VERSION` 2.7.0-sim1, old replays invalidated by version check); render interpolation for 90/120 Hz screens; Hero buttons fire on press, not release; HUD/cooldown DOM writes only on change; opaque low-latency canvas, adaptive pixel ratio, menu redraw cap, reused audio noise buffer. Covered by `tests/run_latency_fix.js`.
 
 ### Fixed
 - Clear a stale "Replay unavailable" message from `#scoresStatus` whenever the Scores modal opens, so an error from an earlier WATCH no longer lingers.
-- Enforce WebSocket `maxPayload`, `maxRooms` (`SERVER_BUSY`), and terminal room eviction in `server/ws_private_server.js` (#8).
 - Fix `tests/run_m4_s3_bridge_contract.js` VM hostile-getter definition and update `tests/run_m3_s1_pure_sim.js` for post-M4-S2 deduplication & warning-first budget (#7).
 - Allow vertical scrolling (`overflow-y: auto`) and compact spacing on short/small viewports (`#startScreen`, `#gameOverScreen`) so `#openScoresStartBtn` and controls remain reachable (#6).
 - Show death cause flavor text (`#endFlavor`) on Villain mode Game Over and replay completion screens (#4).

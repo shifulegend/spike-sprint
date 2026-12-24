@@ -30,9 +30,12 @@ Needs Node.js (checked with Node 22). No npm install — everything uses Node bu
 | `node tests/run_m3_s1_pure_sim.js` | Pure simulation tests and parity snapshot |
 | `node tests/run_m4_s1_replay_engine.js` | Replay record/decode tests |
 | `node tests/run_m4_s2_replay_ui_storage.js` | Replay storage (IndexedDB fallback, GC) and replay UI tests |
+| `node tests/run_m4_s3_bridge_contract.js` | Bridge contract (`src/bridge/contract.js`) tests |
+| `node tests/run_jump_rule.js` | Hold-to-rise jump rule |
+| `node tests/run_latency_fix.js` | Jump buffer, coyote time and low-latency drawing |
 
 Notes (2026-12-22):
-- **Build in this public repo:** `src/bridge/contract.js` is not synced here, so `node scripts/build.js` stops with `ENOENT` until that file is present. The inlined copy lives in `index.html`.
+- **Build:** `node scripts/build.js` reproduces `index.html` byte for byte from `src/`.
 - **Older suites:** `tests/run_m1_*.js` and `tests/run_m2_*.js` are pinned to the v2.5.1 `index.html` fingerprint. They fail against the current build and are kept as milestone history.
 - **No CI:** GitHub Actions workflows were removed in commit 7291547, so run the tests locally before every PR.
 

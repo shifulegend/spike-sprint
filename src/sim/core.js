@@ -7,7 +7,15 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function(){
   'use strict';
 
-  const SIM_VERSION = '2.6.0-sim1';
+  const SIM_VERSION = '2.8.0-sim1';
+  // 2026-12-22 latency fix: jump buffer and coyote time live in the sim, not the
+  // input layer, so single player, multiplayer, prediction and replays all agree.
+  // A press up to 7 ticks (about 117 ms) before landing still jumps on landing;
+  // a press up to 5 ticks (about 83 ms) after leaving the ground still jumps.
+  const JUMP_BUFFER_TICKS = 7;
+  const COYOTE_TICKS = 5;
+  // Trap sizes as [smallest, random extra]; the room engine picks from these too.
+  const TRAP_SIZE = Object.freeze({ pit: Object.freeze([70, 50]), bush: Object.freeze([40, 20]) });
   const WORLD_W = 490;
   const WORLD_H = 720;
   const GROUND_Y_RATIO = 0.78;
@@ -81,13 +89,16 @@
 
   function createPrng(seed){
     let a = (seed >>> 0);
-    return function nextRand(){
+    function nextRand(){
       a |= 0;
       a = (a + 0x6d2b79f5) | 0;
       let t = Math.imul(a ^ (a >>> 15), 1 | a);
       t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
+    }
+    nextRand.getState = function(){ return a >>> 0; };
+    nextRand.setState = function(v){ a = (Number(v) >>> 0) | 0; };
+    return nextRand;
   }
 
   const BASE_MODE = {
@@ -96,6 +107,11 @@
     minJumpV: -9,
     maxJumpV: -16.5,
     maxHoldMs: 320,
+    // 2026-12-23: holding keeps the rise going (no gravity) for up to this long, so a
+    // longer press is never lower and release never kicks the runner mid-air.
+    holdFloatMs: 160,
+    // true = the pre-2.8 rule (height added as a velocity reset on release).
+    releaseKickJump: false,
     autoSpawn: true,
     showSpawnControls: false,
     scoreLabel: '',
@@ -119,6 +135,8 @@
   const MODES = {
     villain: {},
     hero: {
+      // The embedded DQN runner was trained on the old rule; it keeps it.
+      releaseKickJump: true,
       autoSpawn: false,
       showSpawnControls: true,
       scoreLabel: 'HAVOC ',
@@ -206,6 +224,9 @@
       playerStuckTimer: 0,
       jumpHoldTime: 0,
       jumpKeyDown: false,
+      jumpBufferTicks: 0,
+      jumpBufferHeld: false,
+      ticksSinceGround: 0,
       rlFrameCounter: 0,
       rlHoldRemainingMs: 0,
       player: {
@@ -259,24 +280,34 @@
       return obs;
     }
 
+    function doJump(events){
+      const p = state.player;
+      if(events) events.push('jump');
+      state.jumpKeyDown = state.jumpBufferTicks > 0 ? state.jumpBufferHeld : true;
+      state.jumpHoldTime = 0;
+      state.jumpBufferTicks = 0;
+      state.ticksSinceGround = COYOTE_TICKS + 1;
+      p.jumping = true;
+      p.onGround = false;
+      p.vy = activeMode.minJumpV;
+      if(p.stuck) p.stuck = false;
+      return true;
+    }
+
     function startJump(events){
       if(state.gameState !== 'playing') return false;
       const p = state.player;
-      if(p.onGround || p.stuck){
-        if(events) events.push('jump');
-        state.jumpKeyDown = true;
-        state.jumpHoldTime = 0;
-        p.jumping = true;
-        p.onGround = false;
-        p.vy = activeMode.minJumpV;
-        if(p.stuck) p.stuck = false;
-        return true;
-      }
-      return false;
+      const coyote = !p.jumping && state.ticksSinceGround <= COYOTE_TICKS;
+      if(p.onGround || p.stuck || coyote) return doJump(events);
+      // Pressed a little too early: remember it and jump the tick we land.
+      // Returns true so callers record the input; the jump itself fires in step().
+      state.jumpBufferTicks = JUMP_BUFFER_TICKS;
+      state.jumpBufferHeld = true;
+      return true;
     }
 
     function endJump(){
-      if(state.gameState === 'playing' && state.jumpKeyDown){
+      if(activeMode.releaseKickJump && state.gameState === 'playing' && state.jumpKeyDown){
         const holdRatio = Math.min(1, state.jumpHoldTime / activeMode.maxHoldMs);
         const extra = (activeMode.maxJumpV - activeMode.minJumpV) * holdRatio;
         if(state.player.vy < 0){
@@ -284,18 +315,21 @@
         }
       }
       state.jumpKeyDown = false;
+      state.jumpBufferHeld = false;
     }
 
+    // 2026-12-23: size may be given, so an online trap announced ahead of time is
+    // identical on the server and in the Villain's prediction.
     function spawnEnemy(){
       const size = state.player.h / 2;
       state.enemies.push({ x: WORLD_W + 40, y: GROUND_Y - size, w: size, h: size, alive: true, legPhase: 0 });
     }
-    function spawnPit(){
-      const pitWidth = 70 + rand() * 50;
+    function spawnPit(size){
+      const pitWidth = Number.isFinite(size) ? size : TRAP_SIZE.pit[0] + rand() * TRAP_SIZE.pit[1];
       state.pits.push({ x: WORLD_W + 40, w: pitWidth });
     }
-    function spawnBush(){
-      const ph = 40 + rand() * 20;
+    function spawnBush(size){
+      const ph = Number.isFinite(size) ? size : TRAP_SIZE.bush[0] + rand() * TRAP_SIZE.bush[1];
       state.pipes.push({ x: WORLD_W + 40, w: 34, h: ph });
     }
     function spawnObstacle(){
@@ -305,11 +339,11 @@
       else spawnBush();
     }
 
-    function triggerHeroSpawn(kind, events){
+    function triggerHeroSpawn(kind, events, size){
       if(state.gameState !== 'playing' || !activeMode.showSpawnControls) return false;
       if(state.heroCooldownRemaining > 0) return false;
-      if(kind === 'pit') spawnPit();
-      else if(kind === 'bush') spawnBush();
+      if(kind === 'pit') spawnPit(size);
+      else if(kind === 'bush') spawnBush(size);
       else if(kind === 'enemy') spawnEnemy();
       else return false;
       state.heroCooldownTotal = Math.round(getBaseSpawnInterval(state.speedMult) * activeMode.cooldownScale);
@@ -380,10 +414,12 @@
       }
 
       const p = state.player;
+      const floating = !activeMode.releaseKickJump && state.jumpKeyDown && p.jumping &&
+        p.vy < 0 && state.jumpHoldTime < activeMode.holdFloatMs;
       if(state.jumpKeyDown && p.jumping && state.jumpHoldTime < activeMode.maxHoldMs){
         state.jumpHoldTime += dt * 1000;
       }
-      p.vy += activeMode.gravity;
+      if(!floating) p.vy += activeMode.gravity;
       p.y += p.vy;
 
       let overPit = false;
@@ -394,14 +430,19 @@
       }
 
       if(!overPit && p.y + p.h >= GROUND_Y){
-        if(!p.onGround) events.push('land');
+        const wasAirborne = !p.onGround;
+        if(wasAirborne) events.push('land');
         p.y = GROUND_Y - p.h;
         p.vy = 0;
         p.onGround = true;
         p.jumping = false;
+        state.ticksSinceGround = 0;
+        if(wasAirborne && state.jumpBufferTicks > 0) doJump(events);
       } else {
         p.onGround = false;
+        if(state.ticksSinceGround <= COYOTE_TICKS) state.ticksSinceGround += 1;
       }
+      if(state.jumpBufferTicks > 0) state.jumpBufferTicks -= 1;
 
       if(overPit && p.y > GROUND_Y - p.h * 0.2) return finish('pit', events);
       if(p.y > WORLD_H + 100) return finish('pit', events);
@@ -501,18 +542,85 @@
       };
     }
 
+    // 2026-12-22: full state export/import for multiplayer client prediction.
+    // The server sends this (minus randState, which stays server-side) in every
+    // snapshot; the client restores it, replays its unconfirmed inputs, and
+    // keeps simulating locally so its own actions show with no round-trip wait.
+    function getFullState(){
+      return {
+        gameState: state.gameState,
+        stopCause: state.stopCause,
+        simTicks: state.simTicks,
+        score: state.score,
+        groundScroll: state.groundScroll,
+        spawnTimer: state.spawnTimer,
+        nextSpawnAt: state.nextSpawnAt,
+        heroCooldownRemaining: state.heroCooldownRemaining,
+        heroCooldownTotal: state.heroCooldownTotal,
+        barrelRoll: state.barrelRoll,
+        barrelCatchUp: state.barrelCatchUp,
+        playerStuckTimer: state.playerStuckTimer,
+        jumpHoldTime: state.jumpHoldTime,
+        jumpKeyDown: state.jumpKeyDown,
+        jumpBufferTicks: state.jumpBufferTicks,
+        jumpBufferHeld: state.jumpBufferHeld,
+        ticksSinceGround: state.ticksSinceGround,
+        player: Object.assign({}, state.player),
+        enemies: state.enemies.map(e => Object.assign({}, e)),
+        pits: state.pits.map(o => Object.assign({}, o)),
+        pipes: state.pipes.map(o => Object.assign({}, o)),
+        randState: rand.getState()
+      };
+    }
+
+    function restoreState(full){
+      if(!full || typeof full !== 'object') return false;
+      state.gameState = full.gameState === 'over' ? 'over' : 'playing';
+      state.stopCause = full.stopCause || null;
+      state.simTicks = Math.max(0, Math.floor(Number(full.simTicks) || 0));
+      state.elapsed = state.simTicks * FIXED_DT;
+      state.score = Number(full.score) || 0;
+      state.groundScroll = Number(full.groundScroll) || 0;
+      state.spawnTimer = Number(full.spawnTimer) || 0;
+      state.nextSpawnAt = Number(full.nextSpawnAt) || 60;
+      state.heroCooldownRemaining = Math.max(0, Number(full.heroCooldownRemaining) || 0);
+      state.heroCooldownTotal = Math.max(0, Number(full.heroCooldownTotal) || 0);
+      state.barrelRoll = Number(full.barrelRoll) || 0;
+      state.barrelCatchUp = Math.min(1, Math.max(0, Number(full.barrelCatchUp) || 0));
+      state.playerStuckTimer = Number(full.playerStuckTimer) || 0;
+      state.jumpHoldTime = Number(full.jumpHoldTime) || 0;
+      state.jumpKeyDown = !!full.jumpKeyDown;
+      state.jumpBufferTicks = Math.max(0, Math.floor(Number(full.jumpBufferTicks) || 0));
+      state.jumpBufferHeld = !!full.jumpBufferHeld;
+      state.ticksSinceGround = Math.max(0, Math.floor(Number(full.ticksSinceGround) || 0));
+      if(full.player) Object.assign(state.player, full.player);
+      state.enemies = Array.isArray(full.enemies) ? full.enemies.map(e => Object.assign({}, e)) : [];
+      state.pits = Array.isArray(full.pits) ? full.pits.map(o => Object.assign({}, o)) : [];
+      state.pipes = Array.isArray(full.pipes) ? full.pipes.map(o => Object.assign({}, o)) : [];
+      if(full.randState !== undefined) rand.setState(full.randState);
+      const t = state.elapsed;
+      if(t <= rampHalfSec) state.speedMult = 1 + (t / rampHalfSec) * 1;
+      else if(t <= rampFullSec) state.speedMult = 2 + ((t - rampHalfSec) / rampHalfSec) * 1;
+      else state.speedMult = 3;
+      state.worldSpeed = activeMode.baseSpeed * state.speedMult;
+      return true;
+    }
+
     return {
       state,
       step,
       startJump,
       endJump,
       triggerHeroSpawn,
-      getSnapshot
+      getSnapshot,
+      getFullState,
+      restoreState
     };
   }
 
   return {
     SIM_VERSION,
+    TRAP_SIZE,
     WORLD_W,
     WORLD_H,
     GROUND_Y_RATIO,
@@ -520,6 +628,8 @@
     FIXED_DT,
     MP_MAX_TICKS,
     MP_RAMP_DURATION_SEC,
+    JUMP_BUFFER_TICKS,
+    COYOTE_TICKS,
     RL_NET_SIZES,
     RL_ACTION_HOLD_MS,
     RL_FRAME_SKIP,

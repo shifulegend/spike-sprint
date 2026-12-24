@@ -85,3 +85,7 @@ lcov.info
 # pnpm-lock.yaml
 # Pipfile.lock
 # go.sum
+
+# Local wrangler / miniflare state (never commit; added 2026-12-22)
+.wrangler/
+node_modules/
