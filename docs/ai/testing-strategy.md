@@ -1,39 +1,34 @@
 # Testing Strategy
 <!-- DYNAMIC FILE — updated by AI agents as testing patterns evolve -->
-<!-- Last updated: 2026-07-08 02:50 IST -->
+<!-- Last updated: 2026-12-22 IST -->
 
 ## Philosophy
-- Tests are first-class — every change to gameplay logic must be verified in a real browser before being committed.
-- Since this is a static, dependency-free HTML/CSS/JS project, "testing" means automated browser verification, not unit tests against isolated functions.
+- Tests are first-class — every change to gameplay logic must be verified before being committed.
+- Tests are zero-dependency Node.js scripts (built-ins only: `fs`, `vm`, `assert`, `crypto`). They load either the pure modules in `src/` or the inline `<script>` of the built `index.html` inside a `vm` sandbox with a mock DOM.
 - Flaky tests must be fixed immediately and logged in `mistakes.md`.
 
 ## Test Types
-| Type            | Tool                | Location                  | When to run |
-|------------------|---------------------|----------------------------|-------------|
-| Smoke test       | Playwright (Python)  | `.github/workflows/ci.yml` (inline script) | Every push/PR (CI) |
-| Manual gameplay  | Local browser        | N/A — open `index.html`    | Before every feature change, for visual/feel verification |
+| Type | Tool | Location | When to run |
+|------|------|----------|-------------|
+| Current regression and module suites | Node.js | `tests/run_v2_6_regressions.js`, `tests/run_m3_s1_pure_sim.js`, `tests/run_m4_s1_replay_engine.js`, `tests/run_m4_s2_replay_ui_storage.js` | Before every commit and PR |
+| Milestone history suites | Node.js | `tests/run_m1_*.js`, `tests/run_m2_*.js` | Pinned to the v2.5.1 build fingerprint; they fail on the current build and are kept for reference |
+| Snapshots | JSON | `tests/snapshots/` | Read by the parity tests |
+| Manual gameplay | Local browser | open `index.html` | Before every visual or game-feel change |
 
 ## Commands
 ```bash
-# CI runs this automatically on every push — to run locally:
-pip install playwright
-playwright install chromium
-python3 -c "
-import asyncio
-from playwright.async_api import async_playwright
-# see .github/workflows/ci.yml for the full smoke test script
-"
+node scripts/build.js                      # rebuild index.html from src/ (needs src/bridge/contract.js)
+node tests/run_v2_6_regressions.js
+node tests/run_m3_s1_pure_sim.js
+node tests/run_m4_s1_replay_engine.js
+node tests/run_m4_s2_replay_ui_storage.js
 ```
 
-## What CI Verifies
-- The start screen renders without errors.
-- No JavaScript console or page errors occur during load or gameplay.
-- Score increments over time once the game starts.
-- Jump input (mouse down/up) does not throw errors.
+## CI
+- None at present: `.github/workflows/` was removed in commit 7291547 (2026-12). The Playwright smoke test this file used to describe no longer runs.
 
 ## Coverage Targets
-- Not applicable in the traditional line-coverage sense (no unit-testable modules).
-- Every user-facing gameplay change (jump physics, collisions, scoring, difficulty scaling) must be manually verified in a real browser session before commit, and ideally covered by an extension to the CI smoke test.
+- No line-coverage target. Every user-facing change (jump physics, collisions, scoring, difficulty, storage, replays) needs a test in one of the current suites, plus a manual browser check for anything visual.
 
 ## Regression Policy
 - Every bug fix must include a manual or automated verification step showing the fix works (see `docs/ai/mistakes.md` for examples, e.g. the ZOOM initialization-order bug).
