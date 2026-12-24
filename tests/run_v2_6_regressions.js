@@ -221,5 +221,30 @@ test('Issue #6: #startScreen/#gameOverScreen CSS supports overflow-y:auto and ma
   assert.ok(/@media\s*\(max-height:\s*\d+px\)/.test(html), 'must include short-viewport max-height media query');
 });
 
-console.log(`Summary: ${passed}/${passed + failed} PASS`);
-if (failed > 0) process.exit(1);
+// Scores modal: a failed WATCH must not leave its error showing after the modal is closed and reopened
+async function testAsync(name, fn) {
+  try {
+    await fn();
+    passed++;
+    console.log(`[PASS] ${name}`);
+  } catch (err) {
+    failed++;
+    console.error(`[FAIL] ${name}: ${err.message}`);
+  }
+}
+
+(async () => {
+  await testAsync('Scores modal reopen clears a stale replay error from #scoresStatus', async () => {
+    const { ctx, getEl } = createDomEnv();
+    getEl('openScoresStartBtn').dispatch('click', { stopPropagation() {} });
+    await vm.runInContext(`watchReplayByRunId('missing_run')`, ctx);
+    assert.ok(getEl('scoresStatus').textContent.includes('Replay unavailable'), 'failed WATCH should show an error');
+    getEl('closeScoresBtn').dispatch('click', { stopPropagation() {} });
+    getEl('openScoresStartBtn').dispatch('click', { stopPropagation() {} });
+    assert.strictEqual(getEl('scoresModal').style.display, 'flex');
+    assert.strictEqual(getEl('scoresStatus').textContent, '', 'reopened modal must not show the old error');
+  });
+
+  console.log(`Summary: ${passed}/${passed + failed} PASS`);
+  if (failed > 0) process.exit(1);
+})();
