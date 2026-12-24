@@ -2,7 +2,6 @@
 
 > *A poorly coded pixel runner*
 
-[![CI](https://github.com/shifulegend/spike-sprint/actions/workflows/ci.yml/badge.svg)](https://github.com/shifulegend/spike-sprint/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](https://github.com/shifulegend/spike-sprint/releases/tag/v1.0.0)
 [![GitHub Stars](https://img.shields.io/github/stars/shifulegend/spike-sprint?style=social)](https://github.com/shifulegend/spike-sprint/stargazers)
@@ -37,13 +36,14 @@
 ## Features
 
 - ⚡ **Zero setup** — open `index.html` and play. No npm, no server, no build step
+- 🎭 **Two modes** — play as the Villain runner, or as the Hero laying traps for an AI runner (four difficulty levels)
 - 🎯 **Variable-height jump** — tap for a hop, hold for a full jump (up to ~320ms)
 - 👾 **Enemies** — squash them for +100 score or dodge sideways
 - 🕳️ **Pits** — gaps in the ground you must jump over
 - 🌿 **Bushes** — get stuck and the barrel comes for you
 - 🛢️ **Spiked barrel chaser** — always lurking, ends the run on precise spike-tip contact
 - 📈 **Difficulty scaling** — speed ramps from 1× → 2× → 3× over 10 minutes
-- 🏆 **Session high score** — persists across restarts within the tab
+- 🏆 **Top 10 leaderboard** — per mode, saved in your browser, with a 6-character player name and replays you can **WATCH**
 - 📱 **Fully responsive** — works on desktop and mobile
 - 🔊 **Web Audio sounds** with mute toggle
 
@@ -71,10 +71,18 @@ Download the [Spike Sprint iOS Shortcut](https://raw.githubusercontent.com/shifu
 
 ## Gameplay
 
+### Two Playable Modes
+- **Play as Villain (Legacy Runner):** Run, jump (Tap / Click / Space), stomp Purple Heroes (`+100`), avoid pits, and outrun the spiked barrel for the highest **Score**.
+- **Play as Hero (Village Defense):** Deploy **Pit** (`1`), **Bush** (`2`), and **Purple Hero** (`3`) traps on a shared speed-scaled cooldown (`MODES.hero.cooldownScale`, default `0.75`) to stop an embedded single-file **DQN RL Bot** (`[21, 64, 64, 5]` ReLU MLP) and keep **Havoc** as low as possible (**`VILLAGE SAVED!`**). Choose Easy, Normal, Hard or Insane; each keeps its own **MIN HAVOC**.
+
+### Controls
+
 | Control | Action |
 |---|---|
-| `Space` / Tap / Click | Jump |
+| `Space` / Tap / Click | Jump (Villain mode) |
 | Hold longer | Higher jump (max ~320ms) |
+| `1` / `2` / `3` | Drop a Pit / Bush / Purple Hero (Hero mode) |
+| `Esc` or **EXIT** | Pause the run; exiting does not score it |
 
 ### Obstacles & Scoring
 
@@ -90,8 +98,8 @@ Download the [Spike Sprint iOS Shortcut](https://raw.githubusercontent.com/shifu
 Game speed scales automatically:
 
 ```
-0–5 min   →   1× speed
-5–10 min  →   2× speed  
+0–5 min   →   speeds up smoothly from 1× to 2×
+5–10 min  →   speeds up smoothly from 2× to 3×
 10+ min   →   3× speed (max)
 ```
 
@@ -121,13 +129,13 @@ Score accrues proportionally to speed — the longer you survive, the faster the
 
 ## Tech Notes
 
-- **Single file** — the entire game is `index.html`. Pure HTML/CSS/JavaScript, zero external dependencies
+- **Single file** — the entire game is `index.html`. Pure HTML/CSS/JavaScript, zero external dependencies. It is built from `src/` by `node scripts/build.js`
 - **HTML5 Canvas 2D API** — all sprites (player, enemy, barrel, bush) are procedurally drawn shapes, no external assets
 - **Physics** — simple gravity + variable-height jump via hold-duration sampling
 - **2× world zoom** — canvas scale transform gives a closer, more immersive view
 - **Responsive** — canvas resizes to the browser window on load and resize
 - **Web Audio API** — synthesized sound effects, cross-browser (Safari dummy-unlock pattern included)
-- **Playwright CI** — automated smoke tests check for console errors, collision timing, and high score persistence before every release
+- **Tests** — zero-dependency Node suites in `tests/` (for example `node tests/run_v2_6_regressions.js`), run locally
 
 ---
 
@@ -135,12 +143,15 @@ Score accrues proportionally to speed — the longer you survive, the faster the
 
 | Path | Purpose |
 |------|---------|
-| `index.html` | The complete game — open this to play |
+| `index.html` | The complete game — open this to play (built output) |
+| `src/` | Source for `index.html`: page template, simulation, replay and storage modules |
+| `scripts/build.js` | Inlines `src/` into `index.html` |
+| `tests/` | Node test suites, snapshots and evidence logs |
 | `docs/screenshots/` | Gameplay screenshots referenced in this README |
 | `shortcuts/` | iOS Shortcut to launch the game locally in Safari |
 | `docs/ai/` | Project memory (architecture, decisions, mistakes log) |
 | `docs/SETUP.md` | First-time contributor setup guide |
-| `.github/` | CI workflow, Copilot instructions, Dependabot config |
+| `.github/` | Issue and PR templates, Copilot instructions, Dependabot config |
 | `.claude/`, `.agents/`, `gemini/` | Cross-tool AI agent instructions |
 
 > This repo was bootstrapped from [golden-template](https://github.com/shifulegend/golden-template) and follows its documentation-first, AI-agent-friendly conventions.
@@ -174,9 +185,4 @@ Spike Sprint is free to play in the browser and MIT-licensed. Sponsorships fund 
 ## License
 
 MIT — see [LICENSE](LICENSE). All game assets are original works created for this project.
-
-
-## Two Playable Modes (v2.0)
-- **Play as Villain (Legacy Runner):** Run, jump (Tap / Click / Space), stomp Purple Heroes (`+100`), avoid pits, and outrun the spiked barrel for the highest **Score**.
-- **Play as Hero (Village Defense):** Deploy **Pit** (`1`), **Bush** (`2`), and **Purple Hero** (`3`) traps on a shared speed-scaled cooldown (`MODES.hero.cooldownScale`, default `0.75`) to stop an embedded single-file **DQN RL Bot** (`[21, 64, 64, 5]` ReLU MLP) and keep **Havoc** as low as possible (**`VILLAGE SAVED!`**).
 
